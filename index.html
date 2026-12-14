@@ -1655,7 +1655,9 @@ var CRONOGRAMA=[
  [[2,3],[1,4],[2,4],[1,3],[2,1],[3,4]],
  [[3,4],[2,1],[3,1],[4,2],[3,2],[4,1]],
  [[4,1],[2,3],[4,2],[3,1],[4,3],[1,2]]];
-var COLORES=['#F52B27','#14306B','#1E7B4F','#E8791C'];
+var COLORES=['#F52B27','#14306B','#1E7B4F','#E8791C','#7C2D8E','#0E7490','#A16207','#4B5563'];
+function confEq(){return (S&&S.conf&&S.conf.equipos>=2)?S.conf.equipos:4;}
+function confJ(){return (S&&S.conf&&S.conf.jornadas>=1)?S.conf.jornadas:4;}
 var MOTIVOS=['No llevó puertas / no organizó el campo','No imprimió las planillas de juego','No tuvo anotador oficial','Indumentaria indebida','No entregó el monto del equipo','Último lugar: no imprimió estadísticas','Otra falta'];
 var CARTAS=[
  {id:1,ico:'🥅',t:'Penalti al final',c:'#14306B',r:'Penalti para cada equipo al final del juego.',o:['Los penaltis de las tarjetas cuentan como estadística.','Si empatan, se repite la tanda hasta que uno falle.']},
@@ -1754,12 +1756,15 @@ var PESTANYAS=[
  {v:'equipos',i:'👕',t:'Equipos',r:['superadmin','capitan']},
  {v:'usuarios',i:'🔑',t:'Admin',r:['superadmin']},
  {v:'trazas',i:'🕵️',t:'Trazas',r:['superadmin']}];
-function porDefecto(){return{v:1,seq:1,capTs:0,ordenLugares:[],equipos:[],jornadas:[],historial:[],tema:'claro',usuarios:[],obs:[],sesion:null,ui:{vista:'dashboard',jor:1,ab:''}};}
+function porDefecto(){return{v:1,seq:1,capTs:0,ordenLugares:[],equipos:[],jornadas:[],conf:{equipos:4,jornadas:4},historial:[],tema:'claro',usuarios:[],obs:[],sesion:null,ui:{vista:'dashboard',jor:1,ab:''}};}
 function cargar(){try{var j=localStorage.getItem(CLAVE);S=j?JSON.parse(j):porDefecto();}catch(e){S=porDefecto();}
  if(!S||typeof S!=='object')S=porDefecto();
  if(!S.ui)S.ui={vista:'dashboard',jor:1,ab:''};
  if(!S.ui.vista)S.ui.vista='dashboard';
- if(typeof S.ui.jor!=='number'||isNaN(S.ui.jor)||S.ui.jor<1||S.ui.jor>4)S.ui.jor=1;
+ if(!S.conf||typeof S.conf!=='object'||!(S.conf.equipos>=2)||!(S.conf.jornadas>=1))S.conf={equipos:4,jornadas:4};
+ if(S.conf.equipos>8)S.conf.equipos=8;
+ if(S.conf.jornadas>10)S.conf.jornadas=10;
+ if(typeof S.ui.jor!=='number'||isNaN(S.ui.jor)||S.ui.jor<1||S.ui.jor>confJ())S.ui.jor=1;
  if(!S.jornadas)S.jornadas=[];
  if(!S.obs)S.obs=[];
  if(!S.equipos)S.equipos=[];
@@ -1805,8 +1810,8 @@ function rol(){return S.sesion?S.sesion.r:null;}
 function permitida(v){if(v==='trazas')return puedeTrazas();if(v==='bases')return !!S.sesion;for(var i=0;i<PESTANYAS.length;i++)if(PESTANYAS[i].v===v)return PESTANYAS[i].r.indexOf(rol())>=0;return false;}
 function bloqueoVista(v){
  if(v==='jornada'||v==='tabla'||v==='jugadores'||v==='fairplay'){
-  if(S.equipos.length<4){
-   return puede('torneo')?'Primero crea la copa con sus 4 equipos':'La copa aún no está creada: espérala del súper admin';
+  if(S.equipos.length<confEq()){
+   return puede('torneo')?'Primero crea la copa con sus equipos':'La copa aún no está creada: espérala del súper admin';
   }
   if(v==='jornada'&&!S.jornadas.length)return 'Primero genera el calendario de la copa';
  }
@@ -2312,13 +2317,13 @@ function resumenGanadorJornada(n){
 }
 
 function generar(){
- var n=S.equipos.length,j,k,h=[];
- for(j=0;j<4;j++){
-  var pareos;
-  if(n===4){pareos=CRONOGRAMA[j];}
-  else{pareos=[];var a,b;for(a=1;a<=n;a++)for(b=a+1;b<=n;b++)pareos.push([a,b]);pareos=pareos.concat(pareos);}
+ var n=S.equipos.length,j,k,h=[],nJ=confJ();
+ for(j=0;j<nJ;j++){
+  var pareos,nPj;
+  if(n===4&&j<4){pareos=CRONOGRAMA[j];nPj=pareos.length*2;}
+  else{pareos=[];var a,b;for(a=1;a<=n;a++)for(b=a+1;b<=n;b++)pareos.push([a,b]);pareos=pareos.concat(pareos);nPj=pareos.length;}
   var ps=[];
-  for(k=0;k<12;k++){var pr=pareos[k%pareos.length];
+  for(k=0;k<nPj;k++){var pr=pareos[k%pareos.length];
    ps.push({id:'j'+(j+1)+'-'+k,local:pr[0],visitante:pr[1],estado:'pendiente',goles:[],asist:[],tarjetas:[],paradas:[]});}
   h.push({num:j+1,partidos:ps,sanciones:[],chal:{}});
  }
@@ -2416,13 +2421,13 @@ function renderQuitar(){
 function vacio(t,d,btn,lbl){return '<div class="vacio"><b>'+t+'</b>'+d+(btn?'<div style="margin-top:14px"><button class="btn ro" data-a="'+btn+'">'+lbl+'</button></div>':'')+'</div>';}
 
 function rutaCopa(){
- var listo=torneoListo(),fal=faltantes().length,act=jornadaActual(),fin=jornadaTerminada(4),tot=0,ok=0,i,k;
+ var listo=torneoListo(),fal=faltantes().length,act=jornadaActual(),fin=jornadaTerminada(confJ()),tot=0,ok=0,i,k;
  for(i=0;i<S.jornadas.length;i++)for(k=0;k<S.jornadas[i].partidos.length;k++){tot++;if(S.jornadas[i].partidos[k].estado!=='pendiente')ok++;}
  var pasos=[
-  {t:'Crear la copa',d:'4 equipos y 4 jornadas',done:S.equipos.length>=4},
+  {t:'Crear la copa',d:confEq()+' equipos y '+confJ()+' jornadas',done:S.equipos.length>=confEq()},
   {t:'Completar plantillas',d:listo?'Todas las plantillas listas':'Faltan jugadores en '+fal+' equipo'+(fal>1?'s':''),done:listo},
-  {t:'Jugar las jornadas',d:fin?'Torneo completo':('Jornada '+act+' de 4 · '+ok+'/'+tot+' partidos'),done:fin},
-  {t:'Archivar la copa',d:fin?'Lista para guardar en el histórico':'Se activa al terminar las 4 jornadas',done:false}
+  {t:'Jugar las jornadas',d:fin?'Torneo completo':('Jornada '+act+' de '+confJ()+' · '+ok+'/'+tot+' partidos'),done:fin},
+  {t:'Archivar la copa',d:fin?'Lista para guardar en el histórico':'Se activa al terminar las '+confJ()+' jornadas',done:false}
  ];
  var cur=-1;for(i=0;i<4;i++)if(!pasos[i].done){cur=i;break;}
  var h='<div class="ruta"><div class="ruta-hd"><span>Ruta de la copa</span><b>'+(fin?'Lista para archivar':(listo?'En juego':'Preparación'))+'</b></div>';
@@ -2441,9 +2446,9 @@ function rutaCopa(){
 
 function vistaDashboard(){
  var h='',i,r=rol();
- if(S.equipos.length<4){
+ if(S.equipos.length<confEq()){
 h+='<div class="vacio"><b>Bienvenido a Copa CD</b>Gestiona el torneo: equipos, jornadas, estadísticas y fair play.'
-    +(puede('torneo')?'<div class="eq-fila" style="margin-top:14px;justify-content:center"><span class="nota" style="margin:0;flex:none;font-weight:900">💰 Monto por jugador ($):</span><input class="txt" id="n-monto" inputmode="numeric" placeholder="Ej: 5000" value="'+(S.monto||'')+'" style="max-width:130px"></div><div style="margin-top:10px"><button class="btn ro" data-a="crear">Crear torneo (4 equipos)</button></div>'
+    +(puede('torneo')?'<div class="eq-fila" style="margin-top:14px;justify-content:center;flex-wrap:wrap;gap:6px"><span class="nota" style="margin:0;flex:none;font-weight:900">👥 Equipos:</span><input class="txt" id="n-equipos" inputmode="numeric" value="'+confEq()+'" style="max-width:70px"><span class="nota" style="margin:0;flex:none;font-weight:900">🗓 Jornadas:</span><input class="txt" id="n-jornadas" inputmode="numeric" value="'+confJ()+'" style="max-width:70px"><span class="nota" style="margin:0;flex:none;font-weight:900">💰 Monto por jugador ($):</span><input class="txt" id="n-monto" inputmode="numeric" placeholder="Ej: 5000" value="'+(S.monto||'')+'" style="max-width:130px"></div><div style="margin-top:10px"><button class="btn ro" data-a="crear">Crear torneo ('+confEq()+' equipos)</button></div>'
      :'<div style="margin-top:14px">El torneo aún no está creado. '+(r==='jugador'?'Tu capitán lo pondrá en marcha.':'El súper admin lo pondrá en marcha.')+'</div>')+'</div>';
   h+='<div class="dash-sync"><button class="btn" data-a="sincronizar">🔄 Sincronizar copa compartida</button></div>';
   h+='<div id="banner-nube"></div>';
@@ -2477,7 +2482,7 @@ h+='<div class="vacio"><b>Bienvenido a Copa CD</b>Gestiona el torneo: equipos, j
    if(puede('torneo'))h+='<div class="hh-cta"><button class="btn" data-a="archivar">🏁 Finalizar y archivar</button></div>';
    h+='</div>';
   }else{
-   h+='<div class="dash-hero"><div class="hh-t">Copa CD · Jornada '+act+' de 4</div>'
+   h+='<div class="dash-hero"><div class="hh-t">Copa CD · Jornada '+act+' de '+confJ()+'</div>'
     +'<div class="hh-b">Jornada '+act+' en curso</div>'
     +'<div class="hh-s">'+pend+' partido'+(pend>1?'s':'')+' pendiente'+(pend>1?'s':'')+' · '+(cf?'faltan '+cf+' cartas del bombo 🎴':'bombo listo 🎴')+'</div>'
     +'<div class="dash-pro"><i style="width:'+(tot?Math.round(100*hechas/tot):0)+'%"></i></div><div class="dash-pro-l"><span>Jornada '+act+'</span><span>'+hechas+' / '+tot+'</span></div>';
@@ -2498,7 +2503,7 @@ h+='<div class="vacio"><b>Bienvenido a Copa CD</b>Gestiona el torneo: equipos, j
    +'<div class="dash-tile"><b>🏆 '+S.historial.length+'</b><span>Copas archivadas</span></div>'
    +'</div>';
   }
-  if(!jornadaTerminada(4))h+=rutaCopa();
+  if(!jornadaTerminada(confJ()))h+=rutaCopa();
   if(puede('torneo'))h+='<div class="tar" style="border-left:4px solid var(--rojo);margin:0 0 10px"><b>Administración de la copa</b><div class="nota" style="margin:3px 0 8px">Reinicia la copa activa para empezar desde cero. El Histórico y los usuarios se conservan.</div><button class="btn ro" data-a="reiniciar">⟲ Reiniciar copa desde cero</button></div>';
   h+='<div class="dash-sync">'
    +(puede('sync')?'<button class="btn" data-a="compartir">📤 Compartir copa</button>':'')
@@ -2792,30 +2797,37 @@ function renderCarta(){
  box.className='on';box.innerHTML=h;
 }
 /* Puertas: cada jornada las cubre un puesto distinto de la tabla.
-   J1 cuarto (último) · J2 tercero · J3 segundo · J4 primero.
-   Como al empezar no hay tabla, el orden de lugares se elige a mano (S.ordenLugares = [1º,2º,3º,4º]). */
-var PUERTAS_PUESTO=[4,3,2,1];
+   Con 4 equipos: J1 cuarto (último) · J2 tercero · J3 segundo · J4 primero.
+   Como al empezar no hay tabla, el orden de lugares se elige a mano (S.ordenLugares = [1º,2º,…]). */
+function puertaPuesto(n){var N=Math.max(2,confEq());return N-(((+n||1)-1)%N);}
 function normalizarOrden(){
  var o=(S.ordenLugares||[]),res=[],usados={},i,e;
  for(i=0;i<o.length;i++){e=eq(+o[i]);if(e&&!usados[e.id]){res.push(e.id);usados[e.id]=1;}}
  for(i=0;i<S.equipos.length;i++){e=S.equipos[i];if(!usados[e.id]){res.push(e.id);usados[e.id]=1;}}
- res=res.slice(0,4);
+ res=res.slice(0,Math.max(2,S.equipos.length));
  if(res.join('|')!==o.join('|'))S.ordenLugares=res;
  return res;
 }
 function puestoDe(id){var o=normalizarOrden(),i;for(i=0;i<o.length;i++)if(o[i]===+id)return i+1;return 0;}
 function puertasDe(n){
- var o=normalizarOrden(),p=PUERTAS_PUESTO[((+n||1)-1)];
+ var o=normalizarOrden(),p=puertaPuesto(n);
  if(!p)return null;
  var id=o[p-1];
  return id?eq(id):null;
 }
 function puestoPuertasEtiqueta(n){
- var p=PUERTAS_PUESTO[((+n||1)-1)];
- if(p===4)return 'último lugar';
- if(p===3)return 'tercer lugar';
+ var p=puertaPuesto(n),N=Math.max(2,confEq());
+ if(p===1)return 'primer lugar';
  if(p===2)return 'segundo lugar';
- return 'primer lugar';
+ if(p===3)return 'tercer lugar';
+ if(p===N)return 'último lugar';
+ return p+'º lugar';
+}
+function textoPuertas(){
+ if(confEq()===4)return 'J1 <b>cuarto</b> · J2 <b>tercero</b> · J3 <b>segundo</b> · J4 <b>primero</b>';
+ var pp=[],j,tope=Math.min(confJ(),Math.max(2,confEq()));
+ for(j=1;j<=tope;j++)pp.push('J'+j+' <b>'+puestoPuertasEtiqueta(j).replace(' lugar','')+'</b>');
+ return pp.join(' · ');
 }
 function tablaOrdenada(){return calculo().map(function(r){return r.e.id;});}
 function panelChallenge(n){
@@ -2829,9 +2841,9 @@ function panelChallenge(n){
   var quien='';
   if(st==='disponible')quien=jornadaTerminada(n)?'La jornada terminó: su challenge quedó sin usar.':'Aún puede pedirlo en uno de sus partidos de esta jornada.';
   else if(st==='bloqueado')quien='🚫 No puede pedir challenge en esta Jornada '+n+': lo perdió en la Jornada '+ci.jornadaPerdida+match+'. Sanción del reglamento por perder el rondo.';
-  else if(st==='pedido')quien='⏳ Lo pidió '+corto(e)+match+'. Falta resolver: si gana, +2 minutos de alargue en ese partido; si pierde, no podrá pedirlo en la Jornada '+(n<4?(n+1):'siguiente (no hay más jornadas)')+'.';
+  else if(st==='pedido')quien='⏳ Lo pidió '+corto(e)+match+'. Falta resolver: si gana, +2 minutos de alargue en ese partido; si pierde, no podrá pedirlo en la Jornada '+(n<S.jornadas.length?(n+1):'siguiente (no hay más jornadas)')+'.';
   else if(st==='usado'&&ci.gano)quien='✅ Lo pidió '+corto(e)+match+' y LO GANÓ: ese partido se alargó 2 minutos.'+(ci.resueltoPor?' Resultado anotado por '+ci.resueltoPor+'.':'');
-  else if(st==='perdido')quien='❌ Lo pidió '+corto(e)+match+' y LO PERDIÓ: ese partido quedó sin alargue y, por reglamento, este equipo NO puede pedir challenge en la Jornada '+(n<4?(n+1):'siguiente (no hay más jornadas)')+'.'+(ci.resueltoPor?' Resultado anotado por '+ci.resueltoPor+'.':'');
+  else if(st==='perdido')quien='❌ Lo pidió '+corto(e)+match+' y LO PERDIÓ: ese partido quedó sin alargue y, por reglamento, este equipo NO puede pedir challenge en la Jornada '+(n<S.jornadas.length?(n+1):'siguiente (no hay más jornadas)')+'.'+(ci.resueltoPor?' Resultado anotado por '+ci.resueltoPor+'.':'');
   else if(st==='usado')quien='Ya lo usó '+corto(e)+match+': no puede volver a pedirlo esta jornada.';
   if(st==='pedido')ped++;else if(st==='usado'&&ci.gano)gan++;else if(st==='perdido')per++;else if(st==='bloqueado')bloq++;
   h+='<div class="dash-row"><i class="pall" style="background:'+e.color+'"></i><span style="flex:1;min-width:0"><b>'+esc(corto(e))+'</b><small style="display:block;color:var(--gris2);font-size:11px;margin-top:2px">'+esc(quien)+'</small></span></div>';
@@ -2841,7 +2853,7 @@ function panelChallenge(n){
 }
 
 function vistaJornada(){
-  if(S.equipos.length<2)return vacio('Aún no hay torneo',rol()==='jugador'?'El torneo aún no está creado. Tu capitán lo pondrá en marcha.':(esAdmin()?'Crea los 4 equipos con sus jugadores para generar las 4 jornadas.':'El súper admin aún no crea la copa. Cuando la cree, aquí estará el calendario.'),esAdmin()?'crear':'',esAdmin()?'Crear torneo (4 equipos)':'');
+  if(S.equipos.length<2)return vacio('Aún no hay torneo',rol()==='jugador'?'El torneo aún no está creado. Tu capitán lo pondrá en marcha.':(esAdmin()?'Crea los '+confEq()+' equipos con sus jugadores para generar las '+confJ()+' jornadas.':'El súper admin aún no crea la copa. Cuando la cree, aquí estará el calendario.'),esAdmin()?'crear':'',esAdmin()?'Crear torneo ('+confEq()+' equipos)':'');
  var h='',i,j=jornada(S.ui.jor);
  var fal=faltantes();
  if(fal.length){
@@ -2856,25 +2868,26 @@ function vistaJornada(){
  if(S.ui.jor>act)S.ui.jor=act;
  j=jornada(S.ui.jor);
  h+='<div class="chips">';
- for(i=1;i<=4;i++){var lk=i>act;
+ for(i=1;i<=Math.max(S.jornadas.length,1);i++){var lk=i>act;
   h+='<button class="chip'+(S.ui.jor===i?' on':'')+(lk?' locked':'')+'" data-a="jor" data-n="'+i+'" title="Jornada '+i+'">'+(lk?'🔒 ':'')+'J'+i+'</button>';}
  h+='</div>';
-  if(!j)return rol()==='jugador'?vacio('Sin calendario','El calendario del torneo aún no está disponible.','',''):(esAdmin()?vacio('Sin calendario','Genera el calendario con los 4 equipos del torneo.','regenerar','Generar calendario'):vacio('Sin calendario','El súper admin generará el calendario de la copa.','',''));
+  if(!j)return rol()==='jugador'?vacio('Sin calendario','El calendario del torneo aún no está disponible.','',''):(esAdmin()?vacio('Sin calendario','Genera el calendario con los '+confEq()+' equipos del torneo.','regenerar','Generar calendario'):vacio('Sin calendario','El súper admin generará el calendario de la copa.','',''));
   if(act>1&&S.ui.jor<act)h+='<div class="nota" style="margin:0 0 8px">Jornada '+act+' en curso — juega aquí para avanzar. Puedes ver las anteriores como histórico.</div>';
   var abierta=puedeEditarJornada(j.num),pueT=puede('torneo'),arbN=j.arbitro||'',capsDisp=capitanesEquipo();
   if(!abierta)h+='<div class="nota" style="margin:0 0 8px">🔒 Jornada terminada: puedes consultar los resultados y estadísticas, pero ya no se puede editar ni iniciar partidos.</div>';
   var ePue=puertasDe(j.num);
   h+='<div class="tar pue-card"><div class="pue-head"><span style="font-size:16px">🚪</span><b>Puertas de la Jornada '+j.num+'</b><span class="pue-tag">'+puestoPuertasEtiqueta(j.num)+'</span></div>'
    +(ePue?('<div class="pue-eq"><i class="pall" style="background:'+ePue.color+'"></i><b>'+esc(corto(ePue))+'</b><small>'+puestoDe(ePue.id)+'º de la copa</small></div>')
-    :'<div class="nota" style="margin:0">Crea los 4 equipos para asignar las puertas.</div>')
-   +'<div class="pue-hint">Cada jornada la cubre un puesto distinto: J1 <b>cuarto</b> · J2 <b>tercero</b> · J3 <b>segundo</b> · J4 <b>primero</b>.</div>'
+    :'<div class="nota" style="margin:0">Crea los '+confEq()+' equipos para asignar las puertas.</div>')
+   +'<div class="pue-hint">Cada jornada la cubre un puesto distinto: '+textoPuertas()+'.</div>'
    +(pueT&&abierta?'<button class="btn gh" data-a="vista" data-v="equipos" style="margin-top:8px">🚪 Cambiar lugares</button>':'')
    +'</div>';
   var capTodos=[],iCap;
   for(iCap=0;iCap<S.equipos.length;iCap++){var eCap=S.equipos[iCap];if(capitanDe(eCap))capTodos.push({e:eCap,n:capitanDe(eCap),u:usuarioCapitanDe(eCap)});}
   var asignados={},iAs;for(iAs=0;iAs<j.partidos.length;iAs++){var pAs=j.partidos[iAs];if(pAs.arbitro)asignados[pAs.arbitro]=(asignados[pAs.arbitro]||0)+1;}
-  h+='<div class="tar arb-panel"><div class="arb-head"><span style="font-size:16px">🧑‍⚖️</span><b>Árbitros de la Jornada '+j.num+'</b><span class="arb-count">'+capsDisp.length+' capitanes</span></div>'
-   +'<div class="nota" style="margin:0 0 6px">Solo arbitran los <b>capitanes</b> y nunca el partido de su propio equipo. Cada capitán pita <b>3 partidos</b> por jornada (12 partidos entre 4 capitanes).</div>';
+  h+='<div class="tar arb-panel"><div class="arb-head"><span style="font-size:16px">🧑‍⚖️</span><b>Árbitros de la Jornada '+j.num+'</b><span class="arb-count">'+capsDisp.length+' capitanes</span></div>';
+  var porCap=Math.round(j.partidos.length/Math.max(1,S.equipos.length));
+  h+='<div class="nota" style="margin:0 0 6px">Solo arbitran los <b>capitanes</b> y nunca el partido de su propio equipo. Cada capitán pita <b>'+porCap+' partido'+(porCap===1?'':'s')+'</b> por jornada ('+j.partidos.length+' partidos entre '+S.equipos.length+' capitanes).</div>';
   if(capTodos.length){
    h+='<div class="arb-caps">';
    for(iCap=0;iCap<capTodos.length;iCap++){var cT=capTodos[iCap];
@@ -2919,7 +2932,7 @@ function vistaJornada(){
  h+='</div>';
  var jp=0,tp=j.partidos.length;
  for(i=0;i<j.partidos.length;i++)if(j.partidos[i].estado!=='pendiente')jp++;
- h+='<div class="tar" style="padding:8px 10px"><div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:800"><span>Jornada '+j.num+' de 4</span><span style="color:var(--gris2)">'+jp+' / '+tp+' partidos registrados</span></div></div>';
+ h+='<div class="tar" style="padding:8px 10px"><div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:800"><span>Jornada '+j.num+' de '+confJ()+'</span><span style="color:var(--gris2)">'+jp+' / '+tp+' partidos registrados</span></div></div>';
  if(jornadaTerminada(j.num)){
   if(esAdmin()&&!j.cerrada)h+='<div class="acciones" style="margin:10px 0 4px"><button class="btn ro" data-a="jor-cerrar" data-n="'+j.num+'" style="flex:1">🏁 Resumen jornada '+j.num+' (cierra la jornada)</button></div>';
   if(j.cerrada)h+='<div class="acciones" style="margin:10px 0 4px"><button class="btn gh" data-a="jor-resumen" data-n="'+j.num+'" style="flex:1">📋 Resumen jornada '+j.num+'</button></div>';
@@ -3256,9 +3269,9 @@ function panelPuertas(){
  if(o.length<2)return '';
  var adm=puede('torneo');
  h+='<div class="tar ord-card"><div class="ord-head"><span style="font-size:16px">🚪</span><b>Puertas · lugares de la copa</b></div>'
-  +'<div class="nota" style="margin:0 0 9px">Como la copa todavía no tiene tabla, ordena aquí los lugares. Cada jornada las puertas las lleva un puesto: <b>J1 cuarto · J2 tercero · J3 segundo · J4 primero</b>.</div>'
+  +'<div class="nota" style="margin:0 0 9px">Como la copa todavía no tiene tabla, ordena aquí los lugares. Cada jornada las puertas las lleva un puesto: '+textoPuertas()+'.</div>'
   +'<div class="ord-grid">';
- for(i=0;i<4;i++){
+ for(i=0;i<o.length;i++){
   var ei=eq(o[i]);
   h+='<div class="ord-fila"><span class="ord-p">'+(i+1)+'º</span>';
   if(adm){
@@ -3270,7 +3283,7 @@ function panelPuertas(){
   h+='</div>';
  }
  h+='</div><div class="ord-res">';
- for(i=1;i<=4;i++){var ep=puertasDe(i);h+='<span class="ord-chip">J'+i+' · '+(ep?esc(corto(ep)):'—')+'</span>';}
+ for(i=1;i<=Math.max(S.jornadas.length,1);i++){var ep=puertasDe(i);h+='<span class="ord-chip">J'+i+' · '+(ep?esc(corto(ep)):'—')+'</span>';}
  h+='</div>';
  if(adm)h+='<div class="acciones" style="margin-top:9px"><button class="btn gh" data-a="orden-tabla">📊 Usar la clasificación actual</button></div>';
  h+='</div>';
@@ -3304,11 +3317,11 @@ function capPanelEq(e){
 function vistaEquipos(){
  var h='';
  if(!S.equipos.length){
-  h+='<div class="vacio"><b>Crea el torneo</b>Genera los 4 equipos del reglamento y sus 4 jornadas (12 partidos c/u).'
-    +(esAdmin()?'<div class="eq-fila" style="margin-top:14px;justify-content:center"><span class="nota" style="margin:0;flex:none;font-weight:900">💰 Monto por jugador ($):</span><input class="txt" id="n-monto" inputmode="numeric" placeholder="Ej: 5000" value="'+(S.monto||'')+'" style="max-width:130px"></div><div style="margin-top:10px"><button class="btn ro" data-a="crear">Crear torneo (4 equipos)</button></div>':'El super admin se encargará de crear la copa.')+'</div>';
+  h+='<div class="vacio"><b>Crea el torneo</b>Genera los equipos del torneo y sus jornadas (un partido de ida y vuelta entre cada pareja).'
+    +(esAdmin()?'<div class="eq-fila" style="margin-top:14px;justify-content:center;flex-wrap:wrap;gap:6px"><span class="nota" style="margin:0;flex:none;font-weight:900">👥 Equipos:</span><input class="txt" id="n-equipos" inputmode="numeric" value="'+confEq()+'" style="max-width:70px"><span class="nota" style="margin:0;flex:none;font-weight:900">🗓 Jornadas:</span><input class="txt" id="n-jornadas" inputmode="numeric" value="'+confJ()+'" style="max-width:70px"><span class="nota" style="margin:0;flex:none;font-weight:900">💰 Monto por jugador ($):</span><input class="txt" id="n-monto" inputmode="numeric" placeholder="Ej: 5000" value="'+(S.monto||'')+'" style="max-width:130px"></div><div style="margin-top:10px"><button class="btn ro" data-a="crear">Crear torneo ('+confEq()+' equipos)</button></div>':'El super admin se encargará de crear la copa.')+'</div>';
   return h;
  }
- h+='<h2 class="v">Equipos del torneo (4 equipos · 8 jugadores c/u · máx. 3 sustituciones por copa)</h2>';
+ h+='<h2 class="v">Equipos del torneo ('+S.equipos.length+' equipos · 8 jugadores c/u · máx. 3 sustituciones por copa)</h2>';
  if(rol()==='capitan'&&!plantillaCapLista())h+='<div class="nota" style="margin:-2px 0 10px;border-left:3px solid var(--rojo);padding-left:8px"><b>Completa tu plantilla</b> (mínimo 5 jugadores activos) para desbloquear las demás secciones.</div>';
  if(S.idCopa)h+='<div class="nota" style="margin:-4px 0 8px">ID de esta copa: <b>'+esc(S.idCopa)+'</b> — al sincronizar entre dispositivos, la copa debe coincidir.</div>';
  h+=panelPuertas();
@@ -3358,7 +3371,7 @@ for(i=0;i<S.equipos.length;i++){var e=S.equipos[i],mio=puedeEq(e.id),caps=e.capi
  if(puede('torneo'))h+='<div class="acciones"><button class="btn gh" data-a="regenerar">Regenerar calendario</button>'
   +'<button class="btn ro" data-a="reiniciar">Descartar sin archivar</button></div>';
  h+='<h2 class="v">Reglas rápidas</h2><div class="tar"><ul class="reglas">'
-  +'<li>4 equipos · 4 jornadas · 12 partidos por jornada · 10 minutos con 2 botes.</li>'
+  +'<li>'+confEq()+' equipos · '+confJ()+' jornadas · '+S.equipos.length*(S.equipos.length-1)+' partidos por jornada · 10 minutos con 2 botes.</li>'
   +'<li>Puntos: victoria 3, empate 1, derrota 0. Desempate: diferencia de goles → entre ellos → penales.</li>'
   +'<li>FF: partido 3-0, no cuentan las estadísticas y cada FF aporta 4 cervezas (2x1 al ganador).</li>'
   +'<li>Ambos equipos con solo 2 jugadores: partido nulo, nadie puntúa; 1 equipo con 2 jugadores pierde 3-0.</li>'
@@ -3822,7 +3835,7 @@ function challengeIA(n){
   else if(st==='bloqueado')tx='🚫 bloqueado: lo perdió en la J'+ci.jornadaPerdida+' y esta jornada NO puede pedirlo.';
   else if(st==='pedido')tx='⏳ lo pidió'+contra+', falta resolver el rondo: si gana suma 2 minutos a ese partido; si pierde, se bloquea la próxima.';
   else if(st==='usado'&&ci.gano)tx='✅ lo ganó'+contra+': su partido se alargó 2 minutos.';
-  else if(st==='perdido')tx='❌ lo perdió'+contra+': sin alargue y NO puede pedir challenge en la J'+(n<4?(n+1):'—')+'.';
+  else if(st==='perdido')tx='❌ lo perdió'+contra+': sin alargue y NO puede pedir challenge en la J'+(n<S.jornadas.length?(n+1):'—')+'.';
   else tx='ya lo usó'+contra+' esta jornada.';
   out+='· '+corto(e)+': '+tx+'\n';
  }
@@ -3967,7 +3980,7 @@ function challengeEquipoIA(e){
  if(st==='bloqueado')return corto(e)+' 🚫 está bloqueado en la Jornada '+n+': perdió el rondo en la J'+ci.jornadaPerdida+' y por reglamento no puede pedir challenge esta jornada.';
  if(st==='pedido')return corto(e)+' pidió challenge'+contra+' en la Jornada '+n+' y falta resolverlo: si gana el rondo suma 2 minutos a ese partido; si pierde, se queda sin poder pedirlo la próxima.';
  if(st==='usado'&&ci.gano)return corto(e)+' pidió challenge'+contra+' y LO GANÓ: ese partido se jugó con 2 minutos extra. ✅';
- if(st==='perdido')return corto(e)+' pidió challenge'+contra+' y LO PERDIÓ: su partido quedó sin alargue y NO puede pedir challenge en la jornada '+(n<4?(n+1):'(no hay más)')+'.';
+ if(st==='perdido')return corto(e)+' pidió challenge'+contra+' y LO PERDIÓ: su partido quedó sin alargue y NO puede pedir challenge en la jornada '+(n<S.jornadas.length?(n+1):'(no hay más)')+'.';
  return corto(e)+' ya usó su challenge de la Jornada '+n+contra+'.';
 }
 function proximosEquipoIA(e){
@@ -4140,7 +4153,7 @@ function respuestaAsistente(q){
   return cartasIA(n);}
  if(hay(/arbitro|pita/)){
   if(hay(/quien arbitra|arbitros de|reparto/))return arbitrosIA(n);
-  return 'Solo arbitran los capitanes, nunca el partido de su propio equipo, y cada uno pita 3 partidos por jornada. 🧑‍⚖️';}
+  return 'Solo arbitran los capitanes, nunca el partido de su propio equipo, y cada uno pita '+(S.equipos.length>1?(S.equipos.length-1):3)+' partidos por jornada. 🧑‍⚖️';}
  if(hay(/puerta/))return puertasIA();
  if(hay(/proximo|siguiente partido|que falta/))return proximoIA();
  if(hay(/quien va primero|quien lidera|lider|puntero|primero de la tabla/))return liderIA();
@@ -4148,10 +4161,10 @@ function respuestaAsistente(q){
  if(hay(/sancion/))return sancionesIA();
  if(hay(/monto|cuanto paga|cuanto dinero|precio|cuota/)){var me=t.match(/\bequipo\s*([1-4])\b/);return montoIA(me?+me[1]:0);}
  if(hay(/tabla|clasificacion|posiciones|puntos/)){
-  var campeon=jornadaTerminada(4)?('\n\nCampeón: '+((calculo()[0]&&corto(calculo()[0].e))||'—')):'';
+  var campeon=jornadaTerminada(confJ())?('\n\nCampeón: '+((calculo()[0]&&corto(calculo()[0].e))||'—')):'';
   return listaTablaIA()+campeon;}
  if(hay(/campeon|quien gana la copa|ganador de la copa/)){
-  if(!jornadaTerminada(4))return 'La copa aún no termina: sigue jugándose y todavía no hay campeón. 😎';
+  if(!jornadaTerminada(confJ()))return 'La copa aún no termina: sigue jugándose y todavía no hay campeón. 😎';
   return 'El campeón es '+((calculo()[0]&&corto(calculo()[0].e))||'—')+'. 🏆';}
  if(hay(/cuanto dura|duracion|minutos|botes|tiempo/))return 'Cada partido dura 10 minutos y termina con 2 botes; la carta 14 lo alarga a 15 y un challenge ganado suma 2 más. ⏱';
  if(hay(/hora|domingo|cancha|donde juegan|ciudad deportiva/))return 'Se juega los domingos a las 5:00 p. m. en la Ciudad Deportiva.';
@@ -4252,7 +4265,7 @@ function vistaUsuarios(){
    +'<input class="txt" id="u-nom" value="'+esc(pre.nombre||'')+'" placeholder="Usuario (sin espacios)" autocapitalize="none" autocomplete="off" style="margin-bottom:6px">'
    +'<div class="nota" style="margin:-2px 0 6px">Contraseña inicial: <b>copa1234</b> (el usuario deberá cambiarla al entrar).</div>'
    +'<div class="eq-fila"><select class="sm2" id="u-rol" style="flex:1;max-width:none">'+(hayEq?'<option value="capitan"'+(preRol==='capitan'?' selected':'')+'>Capitán</option>':'')+'<option value="jugador"'+(preRol==='jugador'?' selected':'')+'>Jugador</option><option value="superadmin"'+(preRol==='superadmin'?' selected':'')+'>Super Admin</option></select></div>'
-   +(hayEq?'':'<div class="nota" style="margin:6px 0 0">Primero crea la copa con sus 4 equipos para poder nombrar capitanes.</div>')
+   +(hayEq?'':'<div class="nota" style="margin:6px 0 0">Primero crea la copa con sus '+confEq()+' equipos para poder nombrar capitanes.</div>')
    +'<div id="u-eq-wrap" style="margin-top:6px'+(preRol==='capitan'?'':';display:none')+'"><select class="sm2" id="u-eq" style="max-width:none;width:100%">'+eqOpts+'</select></div>'
    +'<div class="perm-tit">Permisos</div><div class="perm-grid" id="u-perm">'+permBoxes+'</div>'
    +'<button class="btn ro" data-a="user-add" style="width:100%;margin-top:10px">Crear usuario</button></div>';
@@ -4323,7 +4336,7 @@ function renderCocap(){
   box.innerHTML=h;return;
  }
  h='<div class="carta-c"><div class="carta-top" style="background:linear-gradient(135deg,#14306B,#0B1C40)"><div class="cn">'+esc(corto(e))+'</div><div class="ci">🎖️</div><div class="ct">Elegir co-capitán</div></div><div class="carta-b">'
-  +'<div class="nota" style="margin-top:0">El <b>capitán</b> del equipo puede cambiar al co-capitán cuando quiera. Al elegirlo se le crea su usuario (contraseña inicial <b>copa1234</b>) con los <b>mismos permisos que el capitán</b>, excepto cambiar de capitán. No arbitra: los árbitros son los 4 capitanes.</div>'
+  +'<div class="nota" style="margin-top:0">El <b>capitán</b> del equipo puede cambiar al co-capitán cuando quiera. Al elegirlo se le crea su usuario (contraseña inicial <b>copa1234</b>) con los <b>mismos permisos que el capitán</b>, excepto cambiar de capitán. No arbitra: los árbitros son los '+confEq()+' capitanes.</div>'
   +'<div class="cap-panel" style="margin-top:10px"><div class="cp-t">👑 Capitán: <b>'+esc(cap||'sin asignar')+'</b></div><div class="cp-s">Co-capitán actual: <b>'+(co?esc(co):'sin asignar')+'</b></div></div>'
   +'<div class="pick-list">';
  for(i=0;i<e.jugadores.length;i++){var j=e.jugadores[i],nm=(j.nombre||'').trim();
@@ -5141,18 +5154,22 @@ document.addEventListener('click',function(ev){
 });
 
 function crearTorneo(){
- var i,n=['Equipo 1','Equipo 2','Equipo 3','Equipo 4'];
+ var i,nEq=confEq(),nJ=confJ();
+ var ie=document.getElementById('n-equipos'),ij=document.getElementById('n-jornadas');
+ if(ie){var vEq=parseInt(ie.value,10);if(!isNaN(vEq))nEq=Math.min(8,Math.max(2,vEq));}
+ if(ij){var vJ=parseInt(ij.value,10);if(!isNaN(vJ))nJ=Math.min(10,Math.max(1,vJ));}
  var conDatos=false,a,b,ps,pt;
  for(a=0;a<S.equipos.length&&!conDatos;a++)if(S.equipos[a].jugadores&&S.equipos[a].jugadores.length)conDatos=true;
  for(a=0;a<S.jornadas.length&&!conDatos;a++){ps=S.jornadas[a].partidos||[];for(b=0;b<ps.length;b++){pt=ps[b];if(pt.estado!=='pendiente'||pt.goles.length||pt.asist.length||pt.tarjetas.length){conDatos=true;break;}}}
 if(conDatos&&!confirm('Ya hay un torneo en curso con jugadores y/o resultados.\n\n¿Recrear desde cero? Se borrará TODO lo actual.\nSi quieres conservarlo, usa "Finalizar y archivar" en Equipos antes.'))return;
   var mi=document.getElementById('n-monto');
   if(mi){var mvi=parseInt((mi.value||'').replace(/[^0-9]/g,''),10);if(!isNaN(mvi)&&mvi>=0)S.monto=mvi;}
+  S.conf={equipos:nEq,jornadas:nJ};
   S.equipos=[];
- for(i=1;i<=4;i++)S.equipos.push({id:i,nombre:n[i-1],color:COLORES[i-1],jugadores:[],capitanes:[]});
- S.ordenLugares=[1,2,3,4];
+ for(i=1;i<=nEq;i++)S.equipos.push({id:i,nombre:'Equipo '+i,color:COLORES[(i-1)%COLORES.length],jugadores:[],capitanes:[]});
+ S.ordenLugares=[];for(i=1;i<=nEq;i++)S.ordenLugares.push(i);
  S.idCopa=nuevoIdCopa();
- generar();S.ui.vista='equipos';guardar();nubeAutoIniciar();render();toast('Torneo creado: 4 equipos y 4 jornadas · ID '+S.idCopa);
+ generar();S.ui.vista='equipos';guardar();nubeAutoIniciar();render();toast('Torneo creado: '+nEq+' equipos y '+nJ+' jornadas · ID '+S.idCopa);
 }
 
 document.addEventListener('input',function(ev){
@@ -5381,7 +5398,7 @@ function b64dec(s){return decodeURIComponent(escape(atob(s)));}
 function clonar(x){return JSON.parse(JSON.stringify(x));}
 function paqueteSync(sinFotos){
 var zi,zp;for(zi=0;zi<S.jornadas.length;zi++)for(zp=0;zp<S.jornadas[zi].partidos.length;zp++)asegurarIdsStats(S.jornadas[zi].partidos[zp]);
-var d={equipos:clonar(S.equipos),jornadas:clonar(S.jornadas),seq:S.seq,usuarios:clonar(S.usuarios),obs:clonar(S.obs||[]),ordenLugares:clonar(S.ordenLugares||[]),nube:clonar(nubeConfig),githubRepo:githubRepo||'',trazas:TZ.slice(-TZ_PUB)};
+var d={equipos:clonar(S.equipos),jornadas:clonar(S.jornadas),conf:clonar(S.conf||{equipos:4,jornadas:4}),seq:S.seq,usuarios:clonar(S.usuarios),obs:clonar(S.obs||[]),ordenLugares:clonar(S.ordenLugares||[]),nube:clonar(nubeConfig),githubRepo:githubRepo||'',trazas:TZ.slice(-TZ_PUB)};
   if(sinFotos){var i,k;for(i=0;i<d.equipos.length;i++){d.equipos[i].foto=null;for(k=0;k<d.equipos[i].jugadores.length;k++)d.equipos[i].jugadores[k].foto=null;}}
  return {app:'copacd',v:1,idCopa:S.idCopa||'',ts:Date.now(),tsCap:S.capTs||0,datos:d};
 }
@@ -5959,6 +5976,7 @@ function mezclar(d,tsCap){
  if(d.nube&&(!nubeConfig.apiKey||!nubeConfig.databaseURL))guardarConfigNubeObj(d.nube);
  if(d.githubRepo&&!githubRepo)guardarConfigGithubObj(d.githubRepo);
  if(d.ordenLugares&&d.ordenLugares.length&&(!S.ordenLugares||!S.ordenLugares.length)){S.ordenLugares=clonar(d.ordenLugares);normalizarOrden();}
+ if(d.conf&&d.conf.equipos>=2&&d.conf.jornadas>=1&&(!S.conf||!(S.conf.equipos>=2))){S.conf={equipos:Math.min(8,Math.max(2,+d.conf.equipos)),jornadas:Math.min(10,Math.max(1,+d.conf.jornadas))};}
  for(i=0;i<d.equipos.length;i++){var er=d.equipos[i],el=null;
   for(q=0;q<S.equipos.length;q++)if(S.equipos[q].id===er.id)el=S.equipos[q];
   if(!el){S.equipos.push(clonar(er));st.jug+=(er.jugadores||[]).length;continue;}
@@ -6045,6 +6063,7 @@ function aplicarSync(obj){
    var sesAct=S.sesion,temAct=S.tema,hisAct=S.historial,uiAct=S.ui;
    S.equipos=clonar(datos.equipos);
    S.jornadas=datos.jornadas?clonar(datos.jornadas):[];
+   if(datos.conf&&datos.conf.equipos>=2&&datos.conf.jornadas>=1)S.conf={equipos:Math.min(8,Math.max(2,+datos.conf.equipos)),jornadas:Math.min(10,Math.max(1,+datos.conf.jornadas))};
    if(!S.jornadas.length&&S.equipos.length>=2)generar();
    S.seq=(datos.seq&&datos.seq>(S.seq||1))?datos.seq:(S.seq||1);
    var usuR=restaurarUsuariosNube(datos.usuarios);S.usuarios=(usuR.length)?usuR:(S.usuarios||[]);
@@ -6243,7 +6262,7 @@ cargarConfigNube();
 cargar();
 S.sesion=null;S.ui.vista='dashboard';
 leerTrazas();tzUltJson=JSON.stringify(S);
-if(S.equipos.length>=2&&S.jornadas.length<4)generar();
+if(S.equipos.length>=2&&S.jornadas.length<confJ())generar();
 render();
 nubeAutoIniciar();
 var introTri=0;
