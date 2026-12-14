@@ -44,6 +44,9 @@ jobs:
           npm install -g cordova@12
           mkdir -p www/assets
           cp index.html www/index.html
+          # Sesión automática de nube: se inyectan los secretos (si están configurados)
+          if [ -n "${{ secrets.NUBE_API_KEY }}" ]; then sed -i "s/__NUBE_API_KEY__/${{ secrets.NUBE_API_KEY }}/" www/index.html; fi
+          if [ -n "${{ secrets.FIREBASE_AUTO_CRED_B64 }}" ]; then sed -i "s/__NUBE_AUTO_CRED_B64__/${{ secrets.FIREBASE_AUTO_CRED_B64 }}/" www/index.html; fi
           cordova platform add android@12.0.1
           cordova plugin add ./cdp-compartir
 

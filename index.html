@@ -1782,9 +1782,13 @@ var cartaUI=null,syncUI=false,navAbierto=false,navHist=[],swX=0,swY=0,swT=0,swEd
 /* Versión de la APK. El aviso se consulta a GitHub Releases (usuario/repo):
    el tag vX.Y.Z se compara con APP_VERSION y el asset .apk es la descarga.
    Firebase queda solo para sincronizar datos. */
-var APP_VERSION='1.0.141',APP_BUILD=142;
+var APP_VERSION='1.0.142',APP_BUILD=143;
 var GITHUB_REPO='luis971227/copa-cd',githubRepo=GITHUB_REPO;
-var NUBE_DEFAULT={apiKey:'',databaseURL:'https://copa-cd-2026-default-rtdb.europe-west1.firebasedatabase.app'};var NUBE_ID_DEFECTO='CD-VDF5J9';
+var NUBE_DEFAULT={apiKey:'__NUBE_API_KEY__',databaseURL:'https://copa-cd-2026-default-rtdb.europe-west1.firebasedatabase.app'};var NUBE_ID_DEFECTO='CD-VDF5J9';
+/* Sesión automática de nube: el CI inyecta el par correo:contraseña en base64
+   (secreto FIREBASE_AUTO_CRED_B64) y la API key (secreto NUBE_API_KEY).
+   Sin secretos, el marcador queda sin sustituir y la app usa el modo directo. */
+var NUBE_AUTO_CRED_B64='__NUBE_AUTO_CRED_B64__';
 var nubeConfig={apiKey:'',databaseURL:''},nubeSesion=null,nubeBatch=false,nubeAuto=false,nubePoll=null,nubePublicarPendiente=null,nubeConfirmado=false,nubeAutoFallos=0,nubeBajarFallos=0,nubeUsuariosBloq=false,nubeUltEstado=null,nubeIntentos=0;
 var actualizaUI=null,actualizaSnooze=0;
 var cron={pid:'',mins:10,seg:600,corriendo:false,t:null,a5:false};
@@ -5505,7 +5509,7 @@ function renderSync(){
    +nubeEstado
    +(nubeSesion?'<div class="acciones"><button class="btn '+(nubeAuto?'ro':'gh')+'" data-a="nube-auto" style="flex:1">🔁 Auto: '+(nubeAuto?'activada':'desactivada')+'</button><button class="btn ro" data-a="nube-subir" style="flex:1">☁️ Publicar mi copia</button><button class="btn ro" data-a="nube-bajar" style="flex:1">📥 Descargar y mezclar</button><button class="btn gh" data-a="nube-salir">Cerrar sesión nube</button></div>'
     +(nubeSesion?'<div class="nota">Con Auto activada, cada cambio local se publica solo y cada 45 s se revisa la nube; si otro dispositivo aportó datos, avisamos aquí. Sin internet sigue disponible el intercambio manual de abajo.</div>':'')
-    :'<div class="acciones"><button class="btn '+(nubeAuto?'ro':'gh')+'" data-a="nube-auto" style="flex:1">🔁 Auto: '+(nubeAuto?'activada':'desactivada')+'</button></div><div class="acciones"><button class="btn ro" data-a="nube-subir" style="flex:1">☁️ Publicar (modo directo)</button><button class="btn ro" data-a="nube-bajar" style="flex:1">📥 Descargar (modo directo)</button></div><div class="nota">Con Auto activada no hace falta cuenta: cada cambio se publica solo y cada 45 s se baja lo nuevo de otros moviles (requiere las reglas «modo directo» pegadas en Realtime Database → Reglas → Publicar).</div><label class="nota" for="nube-email">Correo de Firebase (opcional)</label><input id="nube-email" class="txt" type="email" autocomplete="username" placeholder="correo@ejemplo.com">'
+    :'<div class="acciones"><button class="btn '+(nubeAuto?'ro':'gh')+'" data-a="nube-auto" style="flex:1">🔁 Auto: '+(nubeAuto?'activada':'desactivada')+'</button></div><div class="acciones"><button class="btn ro" data-a="nube-subir" style="flex:1">☁️ Publicar (modo directo)</button><button class="btn ro" data-a="nube-bajar" style="flex:1">📥 Descargar (modo directo)</button></div><div class="nota">Con Auto activada no hace falta cuenta: cada cambio se publica solo y cada 45 s se baja lo nuevo de otros moviles (requiere las reglas «modo directo» pegadas en Realtime Database → Reglas → Publicar).</div><label class="nota" for="nube-email">Correo de Firebase (opcional)</label><input id="nube-email" class="txt" type="email" autocomplete="username" placeholder="correo@ejemplo.com" value="'+esc((function(){var cA=credencialAutoNube();return cA?cA.email:'';})())+'">'
      +'<label class="nota" for="nube-pass">Contraseña de Firebase</label><div style="position:relative"><input id="nube-pass" class="txt" type="password" autocomplete="current-password" placeholder="Contraseña" style="padding-right:46px"><button class="lg-eye" data-a="pass-ojo" data-t="nube-pass" aria-label="Mostrar contraseña" style="background:var(--chip);color:var(--tinta);border:1px solid var(--gris)">👁</button></div>'
      +'<div class="acciones"><button class="btn ro" data-a="nube-entrar" style="flex:1">Iniciar sesión</button><button class="btn gh" data-a="nube-crear" style="flex:1">Crear cuenta</button></div>')
    +'<div class="nota">Las cuentas Firebase son independientes de los usuarios locales de la APK. Toda persona con cuenta Firebase y el ID de una copa puede leer y aportar paquetes de esa copa; no uses esta nube para información privada.</div></details>'
@@ -5768,6 +5772,32 @@ function pintaBarra(leido,total){
 }
 function nubeAutoGuardar(){try{localStorage.setItem('mtp_copa_cd_nube_auto',nubeAuto?'1':'');}catch(e){}}
 function nubeAutoDetener(){if(nubePoll){clearInterval(nubePoll);nubePoll=null;}}
+function credencialAutoNube(){
+ try{
+  var b64=NUBE_AUTO_CRED_B64;
+  if(!b64||b64.indexOf('__')===0)return null;
+  var raw=atob(b64),i=raw.indexOf(':');
+  if(i<1)return null;
+  return {email:raw.slice(0,i),pass:raw.slice(i+1)};
+ }catch(e){return null;}
+}
+function nubeSesionAutomatica(){
+ if(nubeSesion)return;
+ var cred=credencialAutoNube();if(!cred)return;
+ if(validarConfigNube())return;
+ if(!nubeConfig.apiKey||/^__/.test(nubeConfig.apiKey))return;
+ var ruta='https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+encodeURIComponent(nubeConfig.apiKey);
+ httpNube(ruta,'POST',JSON.stringify({email:cred.email,password:cred.pass,returnSecureToken:true}),'text/plain;charset=UTF-8')
+  .then(nubeRespuesta).then(function(datos){
+   if(!datos||!datos.idToken||!datos.localId)return;
+   nubeSesion={token:datos.idToken,refreshToken:datos.refreshToken,expira:Date.now()+(+datos.expiresIn||3600)*1000,uid:datos.localId,email:datos.email||cred.email};
+   nubeAutoIniciar();
+   if(nubeAuto&&S.idCopa)nubePublicar(true);
+   if(!S.idCopa)nubeDescargar(true);
+   if(window.__nubeManual){window.__nubeManual=false;renderSync();}
+   toast('Sesión de nube iniciada ('+(datos.email||cred.email)+')');
+  }).catch(function(){/* silencioso: sin conexión o credenciales, sigue el modo directo */});
+}
 function nubeAutoIniciar(){
  nubeAutoDetener();
  if(!nubeAuto||!S.idCopa||validarConfigNube())return;
@@ -6347,6 +6377,7 @@ leerTrazas();tzUltJson=JSON.stringify(S);
 if(S.equipos.length>=2&&S.jornadas.length<confJ())generar();
 render();
 nubeAutoIniciar();
+setTimeout(nubeSesionAutomatica,1500);
 var introTri=0;
 var introT=setInterval(function(){
  if(S.idCopa||introTri>10){clearInterval(introT);return;}
