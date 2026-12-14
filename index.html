@@ -1676,7 +1676,7 @@ var CARTAS=[
  {id:6,ico:'🎲',t:'Comodín local',c:'#E8791C',r:'El equipo HOME comodín escoge la dinámica de este partido.',o:['Elige entre las cartas disponibles (sin comodines).','Debe anunciarse antes de empezar.']},
  {id:7,ico:'⚡',t:'Gol doble (5 min)',c:'#F52B27',r:'Gol doble durante los primeros 5 minutos del partido.',o:['Los goles dobles solo cuentan para el global del equipo: al jugador se le contabiliza uno.','El marcador se muestra con goles reales.']},
  {id:8,ico:'🔁',t:'Cambios obligatorios',c:'#14306B',r:'A los 5 minutos entran todos los cambios disponibles obligado.',o:['No se realizan más cambios ni antes ni después, así exista lesión.','Se cuentan como sustitución de la copa.']},
- {id:9,ico:'🚫',t:'Rival escoge fuera',c:'#C81E1E',r:'El equipo contrario decide qué jugador NO juega el partido completo.',o:['Si el equipo no tiene jugadores de sobra, la carta se invalida para ambos.','Un equipo no puede recibir esta tarjeta en dos jornadas: si ya le tocó, no vuelve a salir para ese equipo.']},
+ {id:9,ico:'🚫',t:'Rival escoge fuera',c:'#C81E1E',r:'El equipo contrario decide qué jugador NO juega el partido completo.',o:['Si el equipo no tiene jugadores de sobra, la carta se invalida para ambos.','Cada jornada la recibe un equipo distinto de la copa: a quien ya le tocó en otra jornada no le vuelve a tocar.']},
  {id:10,ico:'⭐',t:'Rival escoge fijo',c:'#1E7B4F',r:'El equipo contrario decide qué jugador SÍ juega el partido completo.',o:['Ese jugador no puede ser sustituido ni sacado.','Si no hay suficientes jugadores, la carta se invalida para ambos.']},
  {id:11,ico:'🪜',t:'Juego limpio',c:'#1E7B4F',r:'Juego limpio: escalafón de jugadores con menos tarjetas.',o:['En empate decide el equipo quién juega: los elegidos juegan sin cambios.','Con la misma cantidad de tarjetas decide el equipo.']},
  {id:12,ico:'🏃',t:'El que marca sale',c:'#E8791C',r:'El que marca gol se retira del campo.',o:['Autogol: el equipo no pierde jugadores.','Si no se retira, el equipo pierde por FF.']},
@@ -1691,10 +1691,17 @@ function bomboDe(J){if(!J)return null;
 function equipoYaTieneCarta9(idEq,jorExcluida){
  for(var j=0;j<S.jornadas.length;j++){var J=S.jornadas[j];if(J.num===jorExcluida)continue;
   for(var k=0;k<(J.partidos||[]).length;k++){var p=J.partidos[k];
-   if(p.carta===9&&(p.local===+idEq||p.visitante===+idEq))return true;}}
+   if(p.carta!==9)continue;
+   if(p.carta9eq){if(+p.carta9eq===+idEq)return true;}
+   else if(p.local===+idEq||p.visitante===+idEq)return true;}}
  return false;}
-function carta9Permitida(p){if(!p)return true;var jor=jornadaDePartido(p.id);
- return !equipoYaTieneCarta9(p.local,jor)&&!equipoYaTieneCarta9(p.visitante,jor);}
+function equiposFrescosCarta9(p){if(!p)return [];var jor=jornadaDePartido(p.id),out=[];
+ if(!equipoYaTieneCarta9(p.local,jor))out.push(p.local);
+ if(!equipoYaTieneCarta9(p.visitante,jor))out.push(p.visitante);
+ return out;}
+function carta9Permitida(p){return equiposFrescosCarta9(p).length>0;}
+function asignarCarta9(p){var fres=equiposFrescosCarta9(p);
+ p.carta9eq=fres.length?fres[Math.floor(Math.random()*fres.length)]:0;}
 function sacarCarta(J,p){var b=bomboDe(J);if(!b)return 0;
  var usados={},i;for(i=0;i<J.partidos.length;i++)if(J.partidos[i].carta)usados[J.partidos[i].carta]=1;
  var salta=function(id){return usados[id]||(id===9&&p&&!carta9Permitida(p));};
@@ -1720,7 +1727,7 @@ function sortearJornada(n,forzar){var J=jornada(n);if(!J)return;
     for(k=1;k<=14;k++){if(k===5||k===6||usados[k])continue;if(k===9&&!carta9Permitida(p))continue;libres.push(k);}
     var pick=libres.length?libres[Math.floor(Math.random()*libres.length)]:3;
     p.carta=pick;p.aplica={};p.comodin=(id===5?p.visitante:p.local);p.comodinDe=id;
-   }else p.carta=id;p.aplica={};
+   }else p.carta=id;p.aplica={};if(id===9)asignarCarta9(p);
   }}
  guardar();if(!forzar){toast('Cartas sorteadas para la Jornada '+n);render();}}
 function sortearTodo(){var a;for(a=1;a<=4;a++)sortearJornada(a,true);guardar();toast('Cartas sorteadas para todos los partidos');render();}
@@ -1752,7 +1759,7 @@ var cartaUI=null,syncUI=false,navAbierto=false,navHist=[],swX=0,swY=0,swT=0,swEd
 /* Versión de la APK. El aviso se consulta a GitHub Releases (usuario/repo):
    el tag vX.Y.Z se compara con APP_VERSION y el asset .apk es la descarga.
    Firebase queda solo para sincronizar datos. */
-var APP_VERSION='1.0.139',APP_BUILD=140;
+var APP_VERSION='1.0.140',APP_BUILD=141;
 var GITHUB_REPO='luis971227/copa-cd',githubRepo=GITHUB_REPO;
 var NUBE_DEFAULT={apiKey:'',databaseURL:'https://copa-cd-2026-default-rtdb.europe-west1.firebasedatabase.app'};var NUBE_ID_DEFECTO='CD-VDF5J9';
 var nubeConfig={apiKey:'',databaseURL:''},nubeSesion=null,nubeBatch=false,nubeAuto=false,nubePoll=null,nubePublicarPendiente=null,nubeConfirmado=false,nubeAutoFallos=0,nubeBajarFallos=0,nubeUsuariosBloq=false,nubeUltEstado=null,nubeIntentos=0;
@@ -1802,7 +1809,8 @@ function cargar(){try{var j=localStorage.getItem(CLAVE);S=j?JSON.parse(j):porDef
   if(!Jm.partidos)continue;
   if(!Jm.chal||typeof Jm.chal!=='object'){Jm.chal={};migro=true;}
   if(Jm.arbitro)legacyArb=true;
-  for(km=0;km<Jm.partidos.length;km++)if(typeof Jm.partidos[km].arbitro==='undefined'){Jm.partidos[km].arbitro=Jm.arbitro||'';migro=true;}}
+  for(km=0;km<Jm.partidos.length;km++){if(typeof Jm.partidos[km].arbitro==='undefined'){Jm.partidos[km].arbitro=Jm.arbitro||'';migro=true;}
+   if(Jm.partidos[km].carta===9&&!Jm.partidos[km].carta9eq){Jm.partidos[km].carta9eq=Jm.partidos[km].local;migro=true;}}}
   for(i=0;i<S.usuarios.length;i++){var usC=S.usuarios[i];
    if(!usC.perm||typeof usC.perm!=='object'){usC.perm=permPorDefecto(usC.r);migro=true;}
    if(usC.r==='capitan'&&(usC.equipo===undefined||usC.equipo===null)){var eqC=null,ii,kk;
@@ -2712,6 +2720,8 @@ function panelReglasCarta(p,puedeEditar){
     +'<button class="btn gh" data-a="regla-set" data-p="'+p.id+'" data-v="0" style="padding:6px 10px;font-size:12px">❌ No aplicar</button>';
   }else h+='<span class="badge '+(on?'ok':'fuera')+'">'+(on?'✅ Aplicada':'❌ No aplicada · juego normal')+'</span>';
   h+='</div><div class="nota" style="margin:6px 0 0"><b>Según el reglamento, quién puede jugar o no:</b> '+esc(id===8?'Cambios obligatorios: a los 5 minutos entran TODOS los cambios disponibles; ¡no se hacen más cambios ni antes ni después, así exista lesión!':id===9?'El equipo CONTRARIO decide qué jugador NO juega el partido completo; ese jugador queda fuera. Si el equipo no tiene jugadores de sobra, la carta se invalida para ambos.':id===10?'El equipo CONTRARIO decide qué jugador SÍ juega el partido completo; ese jugador no puede ser sustituido ni sacado. Si no hay suficientes jugadores, la carta se invalida para ambos.':'Juego limpio: juega el escalafón de jugadores con MENOS tarjetas; en empate decide el equipo y los elegidos juegan los 10 minutos sin cambios; sólo pueden dar cambios jugadores totalmente limpios; si el equipo tiene jugadores justos o menos, la carta se invalida.');
+  if(id===9&&p.carta9eq){var eq9=eq(+p.carta9eq);
+   h+='<br><b>🎯 Esta jornada le toca a '+(eq9?esc(corto(eq9)):'equipo '+p.carta9eq)+'</b>: su rival decide a quién deja fuera. Cada jornada la recibe un equipo distinto de la copa.';}
   if(!decidida)h+='. Si por falta de personal la dinámica no se puede jugar, elige ❌ No aplicar y el partido se juega normal (5 titulares + 3 suplentes). El marcador y las estadísticas cuentan igual. Al elegir, los botones se ocultan de esta vista y vuelven solo si reinicias el partido.';
   h+='</div></div>';
   return h;
@@ -4753,14 +4763,14 @@ document.addEventListener('click',function(ev){
     if(!puedeArbitrar(pC.id)){toast('Solo el árbitro de este partido saca las cartas');break;}
     var JC=jornada(jornadaDePartido(pC.id)),idC=sacarCarta(JC,pC);
     if(idC===5||idC===6){cartaUI={pid:pC.id,carta:idC,pick:true};}
-    else{pC.carta=idC;pC.aplica={};cartaUI={pid:pC.id,carta:idC,pick:false};toast('Carta sacada: '+cartaInfo(idC).ico+' '+cartaInfo(idC).t);}
+    else{pC.carta=idC;pC.aplica={};if(idC===9)asignarCarta9(pC);cartaUI={pid:pC.id,carta:idC,pick:false};toast('Carta sacada: '+cartaInfo(idC).ico+' '+cartaInfo(idC).t+(idC===9&&pC.carta9eq?' · esta jornada le toca a '+(eq(pC.carta9eq)?esc(corto(eq(pC.carta9eq))):'equipo '+pC.carta9eq):''));}
     guardar();render();break;
    case 'carta-elegir':if(!cartaUI||!cartaUI.pick)break;
     var pE=buscarPartido(cartaUI.pid);if(!pE)break;
     if(!puedeArbitrar(pE.id)){toast('Solo el árbitro de este partido elige la dinámica');break;}
     var idE=+el.getAttribute('data-c');
     if(idE===9&&!carta9Permitida(pE)){toast('«Rival escoge fuera» ya le tocó a uno de estos equipos en otra jornada: elige otra dinámica');break;}
-    pE.carta=idE;pE.aplica={};pE.comodin=(cartaUI.carta===5?pE.visitante:pE.local);pE.comodinDe=cartaUI.carta;
+    pE.carta=idE;pE.aplica={};if(idE===9)asignarCarta9(pE);pE.comodin=(cartaUI.carta===5?pE.visitante:pE.local);pE.comodinDe=cartaUI.carta;
     cartaUI={pid:pE.id,carta:idE,pick:false};
     guardar();toast('Dinámica elegida: '+cartaInfo(idE).ico+' '+cartaInfo(idE).t);render();break;
    case 'carta-cerrar':cartaUI=null;render();break;
@@ -6065,7 +6075,7 @@ if(!el.nombre&&er.nombre)el.nombre=er.nombre;
     if(Jr.chal)for(var krR in Jr.chal){var eR2=Jr.chal[krR];if(eR2&&eR2.pid===pr.id){J.chal=J.chal||{};J.chal[krR]=clonar(eR2);}}
    }
    mezclarAnotaciones(pl,pr,st);
-   if(!pl.carta&&pr.carta){pl.carta=pr.carta;if(pr.comodin)pl.comodin=pr.comodin;if(pr.comodinDe)pl.comodinDe=pr.comodinDe;if(pr.aplica&&!pl.aplica)pl.aplica=clonar(pr.aplica);st.cart++;}
+   if(!pl.carta&&pr.carta){pl.carta=pr.carta;if(pr.comodin)pl.comodin=pr.comodin;if(pr.comodinDe)pl.comodinDe=pr.comodinDe;if(pr.aplica&&!pl.aplica)pl.aplica=clonar(pr.aplica);if(pr.carta9eq)pl.carta9eq=pr.carta9eq;st.cart++;}
    if(!pl.arbitro&&pr.arbitro)pl.arbitro=pr.arbitro;
   }
  }
