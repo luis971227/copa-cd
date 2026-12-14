@@ -1057,6 +1057,19 @@ body.en-login #toast{bottom:26px}
 .hist-tit{flex:1;min-width:0;font-size:15px;word-break:break-word;overflow-wrap:anywhere}
 .hist-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
 .hist-pill{background:var(--chip);color:var(--chip-txt);border-radius:99px;padding:3px 10px;font-size:11.5px;font-weight:800;max-width:100%;word-break:break-word;overflow-wrap:anywhere}
+/* Pantalla de creación de copa (2026-12) */
+.crear-hero{display:flex;gap:14px;align-items:center;background:linear-gradient(135deg,var(--hero1),var(--hero2));color:#fff;border-radius:var(--r-xl);padding:18px 16px;box-shadow:0 7px 18px var(--hero-s);margin:0 0 12px}
+.crear-logo{width:54px;height:54px;border-radius:14px;background:rgba(255,255,255,.16);padding:5px;flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.crear-kick{font-size:10px;font-weight:900;letter-spacing:2.4px;opacity:.85;text-transform:uppercase}
+.crear-tit{margin:2px 0 4px;font-size:19px;line-height:1.2;color:#fff;font-weight:900}
+.crear-sub{font-size:12.5px;line-height:1.5;opacity:.92}
+.crear-card{background:var(--tar);border:1px solid var(--hair);border-radius:var(--r-l);box-shadow:var(--e2);padding:14px;margin:0 0 12px}
+.crear-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.crear-grid .crear-lab:first-child{grid-column:1/-1}
+.crear-lab{display:flex;flex-direction:column;gap:5px;font-size:10.5px;font-weight:900;letter-spacing:.7px;text-transform:uppercase;color:var(--gris2)}
+.crear-lab .txt{width:100%;font-size:15px;padding:11px 12px;font-weight:700}
+.crear-cta{width:100%;margin-top:13px;padding:13px;font-size:15px;letter-spacing:.3px}
+@media (max-width:340px){.crear-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -1666,6 +1679,16 @@ var CRONOGRAMA=[
 var COLORES=['#F52B27','#14306B','#1E7B4F','#E8791C','#7C2D8E','#0E7490','#A16207','#4B5563'];
 function confEq(){return (S&&S.conf&&S.conf.equipos>=2)?S.conf.equipos:4;}
 function confJ(){return (S&&S.conf&&S.conf.jornadas>=1)?S.conf.jornadas:4;}
+function nombreCopa(){return (S&&S.copaNombre&&String(S.copaNombre).trim())||'Copa CD';}
+function formCrearCopa(){
+ return '<div class="crear-card"><div class="crear-grid">'
+  +'<label class="crear-lab"><span>Nombre de la copa</span><input class="txt" id="n-copa-nombre" maxlength="40" placeholder="Ej: Copa CD 2026" value="'+esc(S.copaNombre||'')+'"></label>'
+  +'<label class="crear-lab"><span>👥 Equipos · 2 a 8</span><input class="txt" id="n-equipos" inputmode="numeric" value="'+confEq()+'"></label>'
+  +'<label class="crear-lab"><span>🗓 Jornadas · 1 a 10</span><input class="txt" id="n-jornadas" inputmode="numeric" value="'+confJ()+'"></label>'
+  +'<label class="crear-lab"><span>💰 Monto por jugador ($)</span><input class="txt" id="n-monto" inputmode="numeric" placeholder="Ej: 5000" value="'+(S.monto||'')+'"></label>'
+  +'</div><button class="btn ro pri crear-cta" data-a="crear">🏁 Crear copa</button>'
+  +'<div class="nota" style="margin:10px 0 0">Con 4 equipos y 4 jornadas se genera el calendario oficial del reglamento. El nombre de cada equipo se puede cambiar después en Equipos.</div></div>';
+}
 var MOTIVOS=['No llevó puertas / no organizó el campo','No imprimió las planillas de juego','No tuvo anotador oficial','Indumentaria indebida','No entregó el monto del equipo','Último lugar: no imprimió estadísticas','Otra falta'];
 var CARTAS=[
  {id:1,ico:'🥅',t:'Penalti al final',c:'#14306B',r:'Penalti para cada equipo al final del juego.',o:['Los penaltis de las tarjetas cuentan como estadística.','Si empatan, se repite la tanda hasta que uno falle.']},
@@ -1759,7 +1782,7 @@ var cartaUI=null,syncUI=false,navAbierto=false,navHist=[],swX=0,swY=0,swT=0,swEd
 /* Versión de la APK. El aviso se consulta a GitHub Releases (usuario/repo):
    el tag vX.Y.Z se compara con APP_VERSION y el asset .apk es la descarga.
    Firebase queda solo para sincronizar datos. */
-var APP_VERSION='1.0.140',APP_BUILD=141;
+var APP_VERSION='1.0.141',APP_BUILD=142;
 var GITHUB_REPO='luis971227/copa-cd',githubRepo=GITHUB_REPO;
 var NUBE_DEFAULT={apiKey:'',databaseURL:'https://copa-cd-2026-default-rtdb.europe-west1.firebasedatabase.app'};var NUBE_ID_DEFECTO='CD-VDF5J9';
 var nubeConfig={apiKey:'',databaseURL:''},nubeSesion=null,nubeBatch=false,nubeAuto=false,nubePoll=null,nubePublicarPendiente=null,nubeConfirmado=false,nubeAutoFallos=0,nubeBajarFallos=0,nubeUsuariosBloq=false,nubeUltEstado=null,nubeIntentos=0;
@@ -1779,7 +1802,7 @@ var PESTANYAS=[
  {v:'equipos',i:'👕',t:'Equipos',r:['superadmin','capitan']},
  {v:'usuarios',i:'🔑',t:'Admin',r:['superadmin']},
  {v:'trazas',i:'🕵️',t:'Trazas',r:['superadmin']}];
-function porDefecto(){return{v:1,seq:1,capTs:0,ordenLugares:[],equipos:[],jornadas:[],conf:{equipos:4,jornadas:4},historial:[],tema:'claro',usuarios:[],obs:[],sesion:null,ui:{vista:'dashboard',jor:1,ab:''}};}
+function porDefecto(){return{v:1,seq:1,capTs:0,ordenLugares:[],equipos:[],jornadas:[],conf:{equipos:4,jornadas:4},copaNombre:'',historial:[],tema:'claro',usuarios:[],obs:[],sesion:null,ui:{vista:'dashboard',jor:1,ab:''}};}
 function cargar(){try{var j=localStorage.getItem(CLAVE);S=j?JSON.parse(j):porDefecto();}catch(e){S=porDefecto();}
  if(!S||typeof S!=='object')S=porDefecto();
  if(!S.ui)S.ui={vista:'dashboard',jor:1,ab:''};
@@ -1787,6 +1810,7 @@ function cargar(){try{var j=localStorage.getItem(CLAVE);S=j?JSON.parse(j):porDef
  if(!S.conf||typeof S.conf!=='object'||!(S.conf.equipos>=2)||!(S.conf.jornadas>=1))S.conf={equipos:4,jornadas:4};
  if(S.conf.equipos>8)S.conf.equipos=8;
  if(S.conf.jornadas>10)S.conf.jornadas=10;
+ if(typeof S.copaNombre!=='string')S.copaNombre='';
  if(typeof S.ui.jor!=='number'||isNaN(S.ui.jor)||S.ui.jor<1||S.ui.jor>confJ())S.ui.jor=1;
  if(!S.jornadas)S.jornadas=[];
  if(!S.obs)S.obs=[];
@@ -2471,12 +2495,13 @@ function rutaCopa(){
 function vistaDashboard(){
  var h='',i,r=rol();
  if(S.equipos.length<confEq()){
-h+='<div class="vacio"><b>Bienvenido a Copa CD</b>Gestiona el torneo: equipos, jornadas, estadísticas y fair play.'
-    +(puede('torneo')?'<div class="eq-fila" style="margin-top:14px;justify-content:center;flex-wrap:wrap;gap:6px"><span class="nota" style="margin:0;flex:none;font-weight:900">👥 Equipos:</span><input class="txt" id="n-equipos" inputmode="numeric" value="'+confEq()+'" style="max-width:70px"><span class="nota" style="margin:0;flex:none;font-weight:900">🗓 Jornadas:</span><input class="txt" id="n-jornadas" inputmode="numeric" value="'+confJ()+'" style="max-width:70px"><span class="nota" style="margin:0;flex:none;font-weight:900">💰 Monto por jugador ($):</span><input class="txt" id="n-monto" inputmode="numeric" placeholder="Ej: 5000" value="'+(S.monto||'')+'" style="max-width:130px"></div><div style="margin-top:10px"><button class="btn ro" data-a="crear">Crear torneo ('+confEq()+' equipos)</button></div>'
-     :'<div style="margin-top:14px">El torneo aún no está creado. '+(r==='jugador'?'Tu capitán lo pondrá en marcha.':'El súper admin lo pondrá en marcha.')+'</div>')+'</div>';
+h+='<div class="crear-hero"><img class="crear-logo" src="assets/logo.png" alt="Copa CD">'
+  +'<div><div class="crear-kick">Copa CD</div><h1 class="crear-tit">Bienvenido a Copa CD</h1>'
+  +'<div class="crear-sub">Crea una copa nueva en un minuto: ponle nombre, elige cuántos equipos juegan y cuántas jornadas se disputan.</div></div></div>';
+  h+=puede('torneo')?formCrearCopa():'<div class="tar nota" style="margin:0 0 12px">El torneo aún no está creado. '+(r==='jugador'?'Tu capitán lo pondrá en marcha.':'El súper admin lo pondrá en marcha.')+'</div>';
   h+='<div id="banner-nube"></div>';
   h+='<div class="nota" style="margin:-4px 0 10px">¿Te pasaron una copa por WhatsApp? Ábrela aquí sin crear una nueva: pega el código o elige el archivo .json.</div>';
-  h+='<div class="dash-sync" style="margin-top:-6px"><button class="btn" data-a="sincronizar">🔄 Sincronizar copa compartida</button></div>';
+  h+='<div class="dash-sync"><button class="btn" data-a="sincronizar">🔄 Sincronizar copa compartida</button></div>';
   if(S.historial.length)h+='<div class="tar nota">Hay '+S.historial.length+' copa'+(S.historial.length>1?'s':'')+' archivada'+(S.historial.length>1?'s':'')+' en <b>Histórico</b>.</div>';
   return h;
  }
@@ -2499,14 +2524,14 @@ h+='<div class="vacio"><b>Bienvenido a Copa CD</b>Gestiona el torneo: equipos, j
   if(J){for(i2=0;i2<J.partidos.length;i2++)if(J.partidos[i2].estado==='pendiente')pend++;tot=J.partidos.length;}
   var hechas=tot-pend,cf=J?cartasFaltantes(J):0;
   if(!pend){
-   h+='<div class="dash-hero"><div class="hh-t">Copa CD · Estado</div>'
+   h+='<div class="dash-hero"><div class="hh-t">'+esc(nombreCopa())+' · Estado</div>'
     +'<div class="hh-b">✅ Todas las jornadas terminadas</div>'
     +'<div class="hh-s">El torneo está completo. Revisa la clasificación y archiva la copa para guardarla en el histórico.</div>'
     +'<div class="dash-pro"><i style="width:100%"></i></div><div class="dash-pro-l"><span>J'+act+'</span><span>'+hechas+' / '+tot+'</span></div>';
    if(puede('torneo'))h+='<div class="hh-cta"><button class="btn" data-a="archivar">🏁 Finalizar y archivar</button></div>';
    h+='</div>';
   }else{
-   h+='<div class="dash-hero"><div class="hh-t">Copa CD · Jornada '+act+' de '+confJ()+'</div>'
+   h+='<div class="dash-hero"><div class="hh-t">'+esc(nombreCopa())+' · Jornada '+act+' de '+confJ()+'</div>'
     +'<div class="hh-b">Jornada '+act+' en curso</div>'
     +'<div class="hh-s">'+pend+' partido'+(pend>1?'s':'')+' pendiente'+(pend>1?'s':'')+' · '+(cf?'faltan '+cf+' cartas del bombo 🎴':'bombo listo 🎴')+'</div>'
     +'<div class="dash-pro"><i style="width:'+(tot?Math.round(100*hechas/tot):0)+'%"></i></div><div class="dash-pro-l"><span>Jornada '+act+'</span><span>'+hechas+' / '+tot+'</span></div>';
@@ -3344,13 +3369,15 @@ function capPanelEq(e){
 function vistaEquipos(){
  var h='';
  if(!S.equipos.length){
-  h+='<div class="vacio"><b>Crea el torneo</b>Genera los equipos del torneo y sus jornadas (un partido de ida y vuelta entre cada pareja).'
-    +(esAdmin()?'<div class="eq-fila" style="margin-top:14px;justify-content:center;flex-wrap:wrap;gap:6px"><span class="nota" style="margin:0;flex:none;font-weight:900">👥 Equipos:</span><input class="txt" id="n-equipos" inputmode="numeric" value="'+confEq()+'" style="max-width:70px"><span class="nota" style="margin:0;flex:none;font-weight:900">🗓 Jornadas:</span><input class="txt" id="n-jornadas" inputmode="numeric" value="'+confJ()+'" style="max-width:70px"><span class="nota" style="margin:0;flex:none;font-weight:900">💰 Monto por jugador ($):</span><input class="txt" id="n-monto" inputmode="numeric" placeholder="Ej: 5000" value="'+(S.monto||'')+'" style="max-width:130px"></div><div style="margin-top:10px"><button class="btn ro" data-a="crear">Crear torneo ('+confEq()+' equipos)</button></div>':'El super admin se encargará de crear la copa.')+'</div>';
+  h+='<div class="crear-hero"><img class="crear-logo" src="assets/logo.png" alt="Copa CD">'
+    +'<div><div class="crear-kick">Copa CD</div><h1 class="crear-tit">Crea el torneo</h1>'
+    +'<div class="crear-sub">Ponle nombre a la copa, elige cuántos equipos juegan y cuántas jornadas se disputan.</div></div></div>'
+    +(esAdmin()?formCrearCopa():'<div class="tar nota">El super admin se encargará de crear la copa.</div>');
   return h;
  }
  h+='<h2 class="v">Equipos del torneo ('+S.equipos.length+' equipos · 8 jugadores c/u · máx. 3 sustituciones por copa)</h2>';
  if(rol()==='capitan'&&!plantillaCapLista())h+='<div class="nota" style="margin:-2px 0 10px;border-left:3px solid var(--rojo);padding-left:8px"><b>Completa tu plantilla</b> (mínimo 5 jugadores activos) para desbloquear las demás secciones.</div>';
- if(S.idCopa)h+='<div class="nota" style="margin:-4px 0 8px">ID de esta copa: <b>'+esc(S.idCopa)+'</b> — al sincronizar entre dispositivos, la copa debe coincidir.</div>';
+ if(S.idCopa)h+='<div class="nota" style="margin:-4px 0 8px">ID de esta copa: <b>'+esc(nombreCopa())+'</b> · '+esc(S.idCopa)+' — al sincronizar entre dispositivos, la copa debe coincidir.</div>';
  h+=panelPuertas();
  h+=panelMonto();
   var i,k,adm=esAdmin();
@@ -3579,7 +3606,7 @@ function archivarTorneo(){
  var msg='¿Finalizar y archivar la Copa?'+(tot?'':' (aún sin partidos)')+(pend?'\n\n⚠️ Quedan '+pend+' partido'+(pend>1?'s':'')+' sin registrar.':'')
   +'\nSe guardan las estadísticas completas en Histórico y empiezas una copa nueva en blanco.';
  if(!confirm(msg))return;
- var nombre=prompt('Nombre del torneo','Copa CD '+(S.historial.length+1));
+ var nombre=prompt('Nombre del torneo',nombreCopa()+' '+(S.historial.length+1));
  if(nombre===null)return;
  nombre=nombre.replace(/^\s+|\s+$/g,'');if(!nombre)nombre='Copa CD '+(S.historial.length+1);
  var tabla=calculo().map(function(r){return {eq:r.e.nombre,color:r.e.color,foto:r.e.foto||null,pj:r.pj,g:r.g,emp:r.emp,p:r.p,gf:r.gf,gc:r.gc,pts:r.pts,ff:r.ff};});
@@ -5192,6 +5219,8 @@ function crearTorneo(){
  var ie=document.getElementById('n-equipos'),ij=document.getElementById('n-jornadas');
  if(ie){var vEq=parseInt(ie.value,10);if(!isNaN(vEq))nEq=Math.min(8,Math.max(2,vEq));}
  if(ij){var vJ=parseInt(ij.value,10);if(!isNaN(vJ))nJ=Math.min(10,Math.max(1,vJ));}
+ var nc=document.getElementById('n-copa-nombre');
+ if(nc){var vNom=(nc.value||'').replace(/^\s+|\s+$/g,'').slice(0,40);if(vNom)S.copaNombre=vNom;}
  var conDatos=false,a,b,ps,pt;
  for(a=0;a<S.equipos.length&&!conDatos;a++)if(S.equipos[a].jugadores&&S.equipos[a].jugadores.length)conDatos=true;
  for(a=0;a<S.jornadas.length&&!conDatos;a++){ps=S.jornadas[a].partidos||[];for(b=0;b<ps.length;b++){pt=ps[b];if(pt.estado!=='pendiente'||pt.goles.length||pt.asist.length||pt.tarjetas.length){conDatos=true;break;}}}
@@ -5203,7 +5232,7 @@ if(conDatos&&!confirm('Ya hay un torneo en curso con jugadores y/o resultados.\n
  for(i=1;i<=nEq;i++)S.equipos.push({id:i,nombre:'Equipo '+i,color:COLORES[(i-1)%COLORES.length],jugadores:[],capitanes:[]});
  S.ordenLugares=[];for(i=1;i<=nEq;i++)S.ordenLugares.push(i);
  S.idCopa=nuevoIdCopa();
- generar();S.ui.vista='equipos';guardar();nubeAutoIniciar();render();toast('Torneo creado: '+nEq+' equipos y '+nJ+' jornadas · ID '+S.idCopa);
+ generar();S.ui.vista='equipos';guardar();nubeAutoIniciar();render();toast('Copa creada: '+nombreCopa()+' · '+nEq+' equipos y '+nJ+' jornadas · ID '+S.idCopa);
 }
 
 document.addEventListener('input',function(ev){
@@ -5449,7 +5478,7 @@ function b64dec(s){return decodeURIComponent(escape(atob(s)));}
 function clonar(x){return JSON.parse(JSON.stringify(x));}
 function paqueteSync(sinFotos){
 var zi,zp;for(zi=0;zi<S.jornadas.length;zi++)for(zp=0;zp<S.jornadas[zi].partidos.length;zp++)asegurarIdsStats(S.jornadas[zi].partidos[zp]);
-var d={equipos:clonar(S.equipos),jornadas:clonar(S.jornadas),conf:clonar(S.conf||{equipos:4,jornadas:4}),seq:S.seq,usuarios:clonar(S.usuarios),obs:clonar(S.obs||[]),ordenLugares:clonar(S.ordenLugares||[]),nube:clonar(nubeConfig),githubRepo:githubRepo||'',trazas:TZ.slice(-TZ_PUB)};
+var d={equipos:clonar(S.equipos),jornadas:clonar(S.jornadas),conf:clonar(S.conf||{equipos:4,jornadas:4}),copaNombre:S.copaNombre||'',seq:S.seq,usuarios:clonar(S.usuarios),obs:clonar(S.obs||[]),ordenLugares:clonar(S.ordenLugares||[]),nube:clonar(nubeConfig),githubRepo:githubRepo||'',trazas:TZ.slice(-TZ_PUB)};
   if(sinFotos){var i,k;for(i=0;i<d.equipos.length;i++){d.equipos[i].foto=null;for(k=0;k<d.equipos[i].jugadores.length;k++)d.equipos[i].jugadores[k].foto=null;}}
  return {app:'copacd',v:1,idCopa:S.idCopa||'',ts:Date.now(),tsCap:S.capTs||0,datos:d};
 }
@@ -6028,6 +6057,7 @@ function mezclar(d,tsCap){
  if(d.githubRepo&&!githubRepo)guardarConfigGithubObj(d.githubRepo);
  if(d.ordenLugares&&d.ordenLugares.length&&(!S.ordenLugares||!S.ordenLugares.length)){S.ordenLugares=clonar(d.ordenLugares);normalizarOrden();}
  if(d.conf&&d.conf.equipos>=2&&d.conf.jornadas>=1&&(!S.conf||!(S.conf.equipos>=2))){S.conf={equipos:Math.min(8,Math.max(2,+d.conf.equipos)),jornadas:Math.min(10,Math.max(1,+d.conf.jornadas))};}
+ if(d.copaNombre&&!S.copaNombre)S.copaNombre=String(d.copaNombre).slice(0,40);
  for(i=0;i<d.equipos.length;i++){var er=d.equipos[i],el=null;
   for(q=0;q<S.equipos.length;q++)if(S.equipos[q].id===er.id)el=S.equipos[q];
   if(!el){S.equipos.push(clonar(er));st.jug+=(er.jugadores||[]).length;continue;}
@@ -6115,6 +6145,7 @@ function aplicarSync(obj){
    S.equipos=clonar(datos.equipos);
    S.jornadas=datos.jornadas?clonar(datos.jornadas):[];
    if(datos.conf&&datos.conf.equipos>=2&&datos.conf.jornadas>=1)S.conf={equipos:Math.min(8,Math.max(2,+datos.conf.equipos)),jornadas:Math.min(10,Math.max(1,+datos.conf.jornadas))};
+   if(typeof datos.copaNombre==='string'&&datos.copaNombre)S.copaNombre=datos.copaNombre.slice(0,40);
    if(!S.jornadas.length&&S.equipos.length>=2)generar();
    S.seq=(datos.seq&&datos.seq>(S.seq||1))?datos.seq:(S.seq||1);
    var usuR=restaurarUsuariosNube(datos.usuarios);S.usuarios=(usuR.length)?usuR:(S.usuarios||[]);
