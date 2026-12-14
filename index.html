@@ -1049,6 +1049,14 @@ body.en-login #toast{bottom:26px}
 #nav .tema-sw i{width:14px;height:14px;border-radius:50%;display:inline-block;border:1px solid var(--borde);flex:none}
 .btn,.hbtn,.chip,.bnav button,#nav button{transition:transform .12s ease,filter .2s ease}
 .btn:active,.hbtn:active,.chip:active,.bnav button:active,#nav button:active{transform:scale(.96);filter:brightness(.93)}
+/* Historial sin desbordes + salva (2026-12) */
+.tar{overflow-wrap:break-word}
+.tar .nota{word-break:break-word;overflow-wrap:anywhere}
+.lider b,.lider span{word-break:break-word;overflow-wrap:anywhere}
+.sanc span{word-break:break-word;overflow-wrap:anywhere}
+.hist-tit{flex:1;min-width:0;font-size:15px;word-break:break-word;overflow-wrap:anywhere}
+.hist-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.hist-pill{background:var(--chip);color:var(--chip-txt);border-radius:99px;padding:3px 10px;font-size:11.5px;font-weight:800;max-width:100%;word-break:break-word;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -1736,7 +1744,7 @@ var cartaUI=null,syncUI=false,navAbierto=false,navHist=[],swX=0,swY=0,swT=0,swEd
 /* Versión de la APK. El aviso se consulta a GitHub Releases (usuario/repo):
    el tag vX.Y.Z se compara con APP_VERSION y el asset .apk es la descarga.
    Firebase queda solo para sincronizar datos. */
-var APP_VERSION='1.0.136',APP_BUILD=137;
+var APP_VERSION='1.0.137',APP_BUILD=138;
 var GITHUB_REPO='luis971227/copa-cd',githubRepo=GITHUB_REPO;
 var NUBE_DEFAULT={apiKey:'',databaseURL:'https://copa-cd-2026-default-rtdb.europe-west1.firebasedatabase.app'};var NUBE_ID_DEFECTO='CD-VDF5J9';
 var nubeConfig={apiKey:'',databaseURL:''},nubeSesion=null,nubeBatch=false,nubeAuto=false,nubePoll=null,nubePublicarPendiente=null,nubeConfirmado=false,nubeAutoFallos=0,nubeBajarFallos=0,nubeUsuariosBloq=false,nubeUltEstado=null,nubeIntentos=0;
@@ -3473,11 +3481,16 @@ function vistaHistorial(){
   h+='<div class="sanc"><b>'+q.g+'</b><span>'+esc(q.nombre||'—')+' · '+esc(q.equipo||'')+' <small style="color:var(--gris2)">('+q.torneos+' copa'+(q.torneos>1?'s':'')+')</small></span></div>';}
  h+='</div>';
  h+='<h2 class="v">Torneos archivados</h2>';
+ if(puede('sync'))h+='<div class="acciones" style="margin:0 0 6px"><button class="btn ro" data-a="salva" style="flex:1">💾 Hacer salva en el teléfono</button><button class="btn gh" data-a="importar" style="flex:1">📥 Restaurar salva</button></div>'
+  +'<div class="nota" style="margin:0 0 12px">La salva guarda <b>todo lo que hay en la app</b> (copa activa, histórico, usuarios y ajustes) en un archivo .json que dejas en el teléfono o donde quieras. Si algún día se pierde la información: instala de nuevo, entra aquí y pulsa «📥 Restaurar salva» eligiendo ese archivo.</div>';
  for(i=0;i<H.length;i++){var s=H[i],ab=S.ui.histAbierto===s.id;
-  h+='<div class="tar"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b style="font-size:15px">'+esc(s.nombre)+'</b>'
-   +'<small style="color:var(--gris2)">'+fechaCorta(s.fecha)+'</small></div>'
-   +'<div class="nota" style="margin-top:4px">🏆 '+esc(s.campeon||'—')+' · 👑 '+(s.goleador?esc(s.goleador.nombre)+' ('+s.goleador.g+')':'—')
-   +' · ⚽ '+(s.agg?s.agg.goles:0)+' goles · 🟨 '+(s.agg?s.agg.amarillas:0)+' · 🟥 '+(s.agg?s.agg.rojas:0)+'</div>'
+  h+='<div class="tar"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b class="hist-tit">'+esc(s.nombre)+'</b>'
+   +'<small style="color:var(--gris2);flex:none">'+fechaCorta(s.fecha)+'</small></div>'
+   +'<div class="hist-pills"><span class="hist-pill">🏆 '+(s.campeon?esc(s.campeon):'—')+'</span>'
+   +'<span class="hist-pill">👑 '+(s.goleador?esc(s.goleador.nombre)+' ('+s.goleador.g+')':'—')+'</span>'
+   +'<span class="hist-pill">⚽ '+(s.agg?s.agg.goles:0)+' goles</span>'
+   +'<span class="hist-pill">🟨 '+(s.agg?s.agg.amarillas:0)+'</span>'
+   +'<span class="hist-pill">🟥 '+(s.agg?s.agg.rojas:0)+'</span></div>'
    +'<div class="acciones"><button class="btn gh" data-a="hist-abrir" data-i="'+s.id+'">'+(ab?'Ocultar detalle':'Ver detalle completo')+'</button>'
    +(rol()!=='jugador'?'<button class="x" data-a="hist-del" data-i="'+s.id+'" style="margin-left:auto">&times;</button>':'')+'</div>';
   if(ab)h+=detalleSnap(s);
@@ -5114,7 +5127,8 @@ document.addEventListener('click',function(ev){
      if(confirm('¿Restaurar contraseña de '+ux1.u+' a copa1234?\nAl entrar le pediremos que la cambie de nuevo.')){ux1.p='copa1234';ux1.debeCambiar=true;guardar();render();toast('Contraseña restaurada a copa1234');}}
     break;
    case 'exportar':if(!puede('sync')){toast('No tienes permiso para exportar');break;}exportar();break;
-   case 'importar':if(!puede('sync')){toast('No tienes permiso para importar');break;}document.getElementById('f-import').click();break;
+   case 'salva':if(!puede('sync')){toast('No tienes permiso para hacer la salva');break;}salva();break;
+   case 'importar':if(!puede('sync')){toast('No tienes permiso para restaurar la salva');break;}document.getElementById('f-import').click();break;
    case 'archivar':if(!puede('torneo')){toast('No tienes permiso para archivar la copa');break;}archivarTorneo();break;
    case 'compartir':if(!puede('sync')){toast('No tienes permiso para compartir la copa');break;}compartir();break;
    case 'sincronizar':syncUI=true;renderSync();break;
@@ -5326,6 +5340,22 @@ document.addEventListener('keydown',function(ev){
   if(ev.key==='Enter'&&(ev.target.id==='pg-new'||ev.target.id==='pg-rep')){ev.preventDefault();guardarPass();}
 });
 
+function salva(){
+ var conSes=S.sesion;S.sesion=null;
+ var d=new Date(),pad=function(x){return (x<10?'0':'')+x;};
+ var nombre='salva-copa-cd-'+d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'.json';
+ var datos=JSON.stringify(S,null,2);
+ S.sesion=conSes;
+ if(window.cordova&&window.cdpCompartir){
+  try{
+   cdpCompartir.compartir(nombre,datos,'Salva de seguridad · Copa CD',
+    function(){toast('Salva lista ✓: guárdala en el teléfono (Descargas) o envíala a donde quieras');},
+    function(){exportarClasico(datos,nombre);});
+  }catch(e){exportarClasico(datos,nombre);}
+  return;
+ }
+ exportarClasico(datos,nombre);
+}
 function exportar(){
  var conSes=S.sesion;S.sesion=null;
  var datos=JSON.stringify(S,null,2),nombre='copa-cd-datos.json';
@@ -5377,11 +5407,12 @@ document.getElementById('f-import').addEventListener('change',function(ev){
  r.onload=function(){
   try{
    var d=JSON.parse(r.result);
-   if(!d||!d.equipos)throw new Error('archivo no válido');
-    if(!confirm('¿Reemplazar los datos actuales con los importados?'))return;
+   if(!d||(!d.equipos&&!d.historial))throw new Error('archivo no válido');
+    if(!confirm('¿Reemplazar los datos actuales con los de la salva? Se pierde lo actual.'))return;
     var sesAct=S.sesion,temAct=S.tema;
      S=d;if(!S.ui)S.ui={vista:'jornada',jor:1,ab:''};
-     if(typeof S.ui.jor!=='number'||isNaN(S.ui.jor)||S.ui.jor<1||S.ui.jor>4)S.ui.jor=1;
+     if(!S.conf||typeof S.conf!=='object'||!(S.conf.equipos>=2)||!(S.conf.jornadas>=1))S.conf={equipos:4,jornadas:4};
+     if(typeof S.ui.jor!=='number'||isNaN(S.ui.jor)||S.ui.jor<1||S.ui.jor>confJ())S.ui.jor=1;
      if(!S.jornadas)S.jornadas=[];if(!S.equipos)S.equipos=[];if(!S.seq)S.seq=1;
      if(S.equipos.length>=2&&S.equipos.length<=4&&S.jornadas.length===0)generar();
      if(!S.historial)S.historial=[];if(!S.usuarios)S.usuarios=[];if(!S.tema)S.tema=temAct||'claro';
